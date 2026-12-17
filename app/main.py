@@ -8,11 +8,16 @@ import pandas as pd
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from .common import NUMERIC
+from pathlib import Path
+from fastapi.responses import FileResponse
 
 DB = os.getenv("DB_PATH", "predictions.db")
 bundle = joblib.load(os.getenv("MODEL_PATH", "model.joblib"))
 app = FastAPI(title="Machine Failure Prediction")
 
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 def db():
     con = sqlite3.connect(DB)

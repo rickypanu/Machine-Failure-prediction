@@ -8,8 +8,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, precision_score, recall_score
 from sklearn.model_selection import cross_val_predict, cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import OneHotEncoder, StandardScaler, FunctionTransformer
 from app.common import FEATURES, NUMERIC, TARGET
+from app.common import add_features, ENGINEERED
 
 df = pd.read_csv("data/ai4i2020.csv")
 # TWF, HDF, PWF, OSF, RNF are failure causes: using them would leak the answer
@@ -19,7 +20,7 @@ X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, stratify=y, random_state=42)
 
 prep = ColumnTransformer([
-    ("num", StandardScaler(), NUMERIC),
+    ("num", StandardScaler(), NUMERIC + ENGINEERED),
     ("cat", OneHotEncoder(handle_unknown="ignore"), ["type"]),
 ])
 models = {
@@ -27,7 +28,9 @@ models = {
     "forest": RandomForestClassifier(n_estimators=100, min_samples_leaf=3,
                                      class_weight="balanced", random_state=42),
 }
-pipes = {n: Pipeline([("prep", prep), ("model", m)]) for n, m in models.items()}
+
+pipes = {n: Pipeline([("features", FunctionTransformer(add_features)),
+                      ("prep", prep), ("model", m)]) for n, m in models.items()}
 scores = {n: cross_val_score(p, X_train, y_train, cv=5, scoring="average_precision").mean()
           for n, p in pipes.items()}
 best = max(scores, key=scores.get)

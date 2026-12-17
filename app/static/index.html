@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine Failure Prediction</title>
+<style>
+:root{color-scheme:light dark;--line:#8885;--accent:#2563eb}
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;max-width:640px;margin:auto;padding:24px 16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:16px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+label{display:grid;gap:4px;font-size:14px}
+input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line)}
+button{background:var(--accent);color:#fff;border:0;cursor:pointer}
+form button{grid-column:1/-1}
+#result{font-size:22px;font-weight:600}
+meter{width:100%;height:18px}
+</style>
+</head>
+<body>
+<h1>Machine Failure Prediction</h1>
+<p>Enter sensor readings to check the risk of failure. <a href="/docs">API docs</a></p>
+
+<div class="card">
+<form id="form">
+  <label>Air temperature (K)<input name="air_temp" type="number" step="any" value="300" required></label>
+  <label>Process temperature (K)<input name="process_temp" type="number" step="any" value="310" required></label>
+  <label>Rotational speed (rpm)<input name="rpm" type="number" step="any" value="1500" required></label>
+  <label>Torque (Nm)<input name="torque" type="number" step="any" min="0" value="40" required></label>
+  <label>Tool wear (min)<input name="tool_wear" type="number" step="any" min="0" value="100" required></label>
+  <label>Machine quality<select name="type"><option value="L">Low</option><option value="M" selected>Medium</option><option value="H">High</option></select></label>
+  <button>Predict</button>
+</form>
+</div>
+
+<div class="card" aria-live="polite">
+  <div id="result">No prediction yet</div>
+  <meter id="meter" min="0" max="1" value="0"></meter>
+</div>
+
+<div class="card">
+  <button id="driftBtn" type="button">Check data drift</button>
+  <div id="drift"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+async function getJSON(url, options) {
+  const res = await fetch(url, options);
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  for (const key in data) if (key !== "type") data[key] = Number(data[key]);
+  $("result").textContent = "Checking…";
+  $("meter").value = 0;
+  try {
+    const r = await getJSON("/predict", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(data)
+    });
+    $("result").textContent = (r.failure ? "⚠️ Failure likely" : "✅ Normal") +
+      ` (${(r.probability * 100).toFixed(1)}% risk score)`;
+    $("meter").value = r.probability;
+  } catch {
+    $("result").textContent = "Request failed. Check the values and try again.";
+  }
+};
+
+$("driftBtn").onclick = async () => {
+  $("drift").textContent = "Checking…";
+  try {
+    const d = await getJSON("/drift");
+    $("drift").innerText = d.features
+      ? Object.entries(d.features).map(([name, f]) =>
+          `${name}: PSI ${f.psi} ${f.drifted ? "(drifted)" : "(stable)"}`).join("\n")
+      : `Not enough data yet: ${d.rows} of 100 predictions.`;
+  } catch {
+    $("drift").textContent = "Could not load drift data.";
+  }
+};
+</script>
+</body>
+</html>

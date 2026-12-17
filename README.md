@@ -1,23 +1,53 @@
 # Machine Failure Prediction
 
-Predicts machine failure from sensor readings, using the synthetic AI4I 2020 dataset (UCI).
+Predicts whether a machine is likely to fail from its sensor readings, served through a FastAPI app.
 
-## Run
-1. Download the AI4I 2020 Predictive Maintenance CSV from the UCI ML Repository and save it as `data/ai4i2020.csv`.
-2. `pip install -r requirements.txt`
-3. `python train.py`
-4. `python -m pytest`
-5. `uvicorn app.main:app --reload`, then open http://127.0.0.1:8000/docs
+**Live demo:** https://machine-failure-prediction-81v0.onrender.com
+**API docs:** https://machine-failure-prediction-81v0.onrender.com/docs
 
-## Design choices
-- Failure-cause columns are dropped to avoid leakage.
-- Models are compared by PR-AUC because failures are rare.
-- The decision threshold favours recall (F2) and is chosen without the test set.
-- `/drift` computes PSI for recent inputs; above 0.2 is flagged.
+## Features
+- Web page and REST API for predictions
+- Every prediction logged to SQLite
+- Input drift detection using PSI (Population Stability Index)
+- API tests with pytest
 
-## Results
-Add the numbers from `metrics.json` here.
+## Tech stack
+Python, pandas, scikit-learn, FastAPI, SQLite, HTML/CSS/JavaScript, Render
 
-## Deploy (Render)
-Commit `model.joblib`. Build: `pip install -r requirements.txt`. Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-Pin the package versions you trained with. SQLite logs are lost on redeploy unless you use a persistent disk or hosted database.
+## Dataset
+[AI4I 2020 Predictive Maintenance](https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset) (UCI). It is synthetic data with 10,000 readings, of which about 3.4% are failures.
+
+## Approach
+- Dropped the failure-type columns (TWF, HDF, PWF, OSF, RNF) to avoid data leakage.
+- Compared logistic regression and random forest using 5-fold cross-validated PR-AUC, as failures are rare.
+- Added physics-based features: power (torque × angular speed), temperature difference, and strain (torque × tool wear).
+- Chose the decision threshold by F2 score on training data only.
+
+## Results (random forest)
+| Metric | Raw features | With engineered features |
+|---|---|---|
+| CV PR-AUC | 0.71 | **0.88** |
+| Test PR-AUC | 0.73 | **0.87** |
+| Test recall | 0.81 | **0.81** |
+| Test precision | 0.50 | **0.93** |
+
+## API
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/predict` | Failure probability for one reading |
+| GET | `/drift` | PSI of recent inputs against training data (needs 100+ predictions) |
+
+## Run locally
+1. Save the dataset CSV as `data/ai4i2020.csv`.
+2. Run:
+```bash
+pip install -r requirements.txt
+python train.py
+python -m pytest
+uvicorn app.main:app --reload
+```
+3. Open http://127.0.0.1:8000
+
+## Limitations
+- The data is synthetic, so results may not carry over to real machines.
+- SQLite logs on Render are lost on restart or redeploy unless a persistent disk is used.
