@@ -51,3 +51,11 @@ uvicorn app.main:app --reload
 ## Limitations
 - The data is synthetic, so results may not carry over to real machines.
 - SQLite logs on Render are lost on restart or redeploy unless a persistent disk is used.
+
+## Limitations
+- The data is synthetic, so results may not carry over to real machines.
+- Only 68 failures are in the test set, so metrics like recall (55 of 68) can shift noticeably with a different split.
+- The decision threshold and engineered features were tuned on this one dataset and would need re-tuning on real data.
+- Each reading is scored on its own. There is no time-series history, which real maintenance data would have.
+- The drift check covers the five numeric features, not machine type, and flags drift without retraining the model.
+- SQLite logs on Render are lost on restart or redeploy unless a persistent disk is used.
